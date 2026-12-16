@@ -1,13 +1,18 @@
-export type RiskLevel = "very_low" | "low" | "medium" | "high";
-export type RiskBand = Exclude<RiskLevel, "very_low">;
+export type RiskBand = "low" | "medium" | "high";
 export type FindingSeverity = RiskBand;
+export interface RiskConsequences {
+  customer: RiskBand | null;
+  dataSecurity: RiskBand | null;
+  recovery: RiskBand | null;
+}
 
 export interface RiskDimensions {
-  changeComplexity: RiskLevel;
-  blastRadius: RiskLevel;
-  dataSecurity: RiskLevel;
-  operationalRecovery: RiskLevel;
-  verification: RiskLevel;
+  changeSurface: number;
+  blastRadius: number;
+  reversibility: number;
+  dataSecurity: number;
+  operationalRisk: number;
+  verificationGap: number;
 }
 
 export interface RiskFinding {
@@ -25,11 +30,12 @@ export interface RiskEvidence {
 
 export interface PullRequestFile {
   filename: string;
-  previous_filename?: string;
   status: string;
   additions: number;
   deletions: number;
   changes: number;
+  /** Unified diff from GitHub; absent for binary or very large files. */
+  patch?: string;
 }
 
 export interface PullRequestDetails {
@@ -37,6 +43,7 @@ export interface PullRequestDetails {
   title: string;
   body: string | null;
   state: string;
+  merged?: boolean;
   draft: boolean;
   mergeable: boolean | null;
   additions: number;
@@ -53,8 +60,15 @@ export interface CheckRun {
   status: string;
   conclusion: string | null;
   app?: { slug?: string | null } | null;
+  /** The workflow run (check suite) this job belongs to. */
+  check_suite?: { id?: number | null } | null;
   completed_at?: string | null;
   external_id?: string | null;
+  output?: {
+    title?: string | null;
+    summary?: string | null;
+    text?: string | null;
+  } | null;
 }
 
 export interface CommitStatus {
@@ -73,9 +87,29 @@ export interface PullRequestReview {
   user: { login: string; type: string } | null;
 }
 
+export interface BugbotThreadAnswer {
+  author: string;
+  body: string;
+}
+
+/** A Bugbot finding and the replies to it. Titles and replies are untrusted text. */
+export interface BugbotThread {
+  title: string;
+  severity: string | null;
+  path: string | null;
+  url: string | null;
+  resolved: boolean;
+  outdated: boolean;
+  answers: readonly BugbotThreadAnswer[];
+  /** Someone replied, or the code changed under it and it was resolved. */
+  addressed: boolean;
+}
+
 export interface ReviewThreadSummary {
   known: boolean;
+  /** Unresolved threads other than Bugbot findings; those are gated by `bugbot`. */
   unresolved: number;
+  bugbot?: readonly BugbotThread[];
 }
 
 export interface PullRequestSnapshot {

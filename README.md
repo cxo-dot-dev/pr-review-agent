@@ -7,25 +7,28 @@ An open-source, self-hosted engineering agent that reviews GitHub pull requests 
 The agent:
 
 - waits for your required checks to be present and green on the current head SHA;
-- applies deterministic risk floors, human-only path rules, and a separate reviewability gate;
-- rates change complexity, blast radius, data/security, operational/recovery risk, and verification as very low, low, medium, or high;
-- aggregates the overall risk from the highest consequential rating, deterministic policy floor, and finding severity;
+- reviews customer, data/security, and recovery consequences separately and takes the highest;
+- publishes low, medium, or high risk, findings, and the next action as a GitHub check and PR review;
+- treats path rules as surfaces to assess, keeping only a few irreversible or governance surfaces human-only;
 - chooses `APPROVE`, `REQUEST CHANGES`, or `NEEDS HUMAN` deterministically;
+- can check that a review bot's findings (such as Cursor Bugbot's) were fixed or credibly answered;
+- can open the PR's Vercel preview, click through the changed UI, and attach screenshots and a recording;
 - can notify a configured Slack channel after a review decision; and
 - never merges a PR or changes repository rules.
 
 ## Risk model
 
-| Level | Meaning | Action |
-| --- | --- | --- |
-| Very low | Minimal consequence and immediate recovery | Approve only when every non-risk gate also passes |
-| Low | Contained consequence and straightforward recovery | Approve only when every non-risk gate also passes |
-| Medium | Meaningful impact that needs human judgment | Publish the assessment and require human approval |
-| High | Trust-boundary, broad, durable, or difficult-to-recover impact | Publish the assessment and require human approval |
+| Band | Action |
+| --- | --- |
+| Low | Approve when every non-risk gate also passes |
+| Medium | Publish the assessment and require human approval |
+| High | Publish the assessment and require human approval |
 
-The overall level is the highest of the five area ratings, any deterministic path-policy floor, and any substantive finding. Risk is deliberately not averaged: a high data/security rating cannot be canceled out by very-low ratings elsewhere.
+Risk describes consequences and recovery and is judged from what the diff actually does. Size, confidence, required checks, reviewability, human-only surfaces, and repository gates can require a human without inflating the band. See [docs/risk-policy.md](docs/risk-policy.md) for the complete policy.
 
-Risk describes consequence and recoverability. Confidence, required checks, reviewability, human-only paths, and repository gates can require a human without inflating the risk band. See [docs/risk-policy.md](docs/risk-policy.md) for the baseline policy.
+## Preview check
+
+With `ENG_AGENT_PREVIEW_CHECK=evidence`, a UI pull request is also tried out in its Vercel preview: the reviewer writes a short test plan, drives a headless browser itself, and attaches what it saw. Before turning it on, replace the sample entries in [`agent/lib/app-map.ts`](agent/lib/app-map.ts) with your application's pages and test accounts. Automatic approval of a UI change then needs the flows to pass. See [docs/preview-check.md](docs/preview-check.md) for setup.
 
 ## Prerequisites
 
@@ -157,6 +160,20 @@ This runs TypeScript, deterministic tests, and `eve build`. Live model evals are
 ```bash
 npm run eval
 ```
+
+### Compare models on your own pull requests
+
+The replay harness records past pull requests, reruns the review against each model, and scores the results against bands you label yourself. No recorded data ships with this repository.
+
+First add each PR and the verdict you wanted to [`evals/replay/labels.ts`](evals/replay/labels.ts), then run:
+
+```bash
+ENG_AGENT_BUGBOT_LOGINS=cursor npm run eval:replay:collect -- --repo your-org/your-repository --source ../your-repository
+npm run eval:replay -- --models <model-id>,<model-id>
+npm run eval:replay:summary
+```
+
+Recorded cases contain your source code and review threads, so `evals/replay/cases/` is ignored by git.
 
 ## Security boundary
 

@@ -1,3 +1,4 @@
+import { unaddressedBugbotThreads } from "./bugbot";
 import type { CheckGateResult } from "./check-gate";
 import type { FinalRisk, PolicyAssessment } from "./risk-policy";
 import type { PullRequestSnapshot, RiskFinding } from "./types";
@@ -19,10 +20,14 @@ export function evaluateApprovalDecision(input: {
   minimumConfidence: number;
   confidence: number;
   policy: PolicyAssessment;
+  contextComplete?: boolean;
+  /** From previewApprovalBlocker: set when a customer-facing change was not verified on the preview. */
+  previewBlocker?: string | null;
 }): ApprovalDecision {
   const { pullRequest } = input.snapshot;
   const fullName = `${input.snapshot.owner}/${input.snapshot.repo}`;
   const blockers: string[] = [];
+  if (input.contextComplete === false) blockers.push("relevant source or caller evidence is incomplete or the checkout is not the reviewed commit");
 
   if (!input.repositories.includes(fullName)) blockers.push(`repository ${fullName} is not allowlisted`);
   if (!input.baseBranches.includes(pullRequest.base.ref)) {
@@ -36,6 +41,8 @@ export function evaluateApprovalDecision(input: {
   }
   if (!input.checkGate.ready) blockers.push("configured check gate is not green");
   if (!input.snapshot.reviewThreads.known) blockers.push("review-thread resolution could not be verified");
+  const unanswered = unaddressedBugbotThreads(input.snapshot.reviewThreads).length;
+  if (unanswered > 0) blockers.push(`${unanswered} Bugbot finding(s) without a reply`);
   if (input.snapshot.reviewThreads.unresolved > 0) {
     blockers.push(`${input.snapshot.reviewThreads.unresolved} unresolved review thread(s)`);
   }
@@ -50,9 +57,8 @@ export function evaluateApprovalDecision(input: {
       (reason) => `autonomous reviewability limit: ${reason}`,
     ),
   );
-  if (input.finalRisk.band === "medium" || input.finalRisk.band === "high") {
-    blockers.push(`risk is ${input.finalRisk.band}, not low`);
-  }
+  if (input.previewBlocker) blockers.push(input.previewBlocker);
+  if (input.finalRisk.band !== "low") blockers.push(`risk is ${input.finalRisk.band}, not low`);
   if (input.confidence < input.minimumConfidence) blockers.push("assessment confidence is below policy");
   const hasBlockingFinding = input.findings.some((finding) => finding.severity !== "low");
   if (hasBlockingFinding) {
@@ -69,15 +75,15 @@ export function evaluateApprovalDecision(input: {
 
 function hasActiveHumanChangeRequest(snapshot: PullRequestSnapshot): boolean {
   const latest = new Map<string, string>();
-  for (const review of snapshot.reviews) {
+  for (const review of [...snapshot.reviews].sort((left, right) => left.id - right.id)) {
     const login = review.user?.login;
+    const state = review.state.toUpperCase();
     if (
       !login ||
+      !["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].includes(state) ||
       (review.user?.type === "Bot" && review.body?.includes("pr-review-agent:risk"))
     ) continue;
-    const state = review.state.toUpperCase();
-    if (state === "COMMENTED" || state === "PENDING") continue;
-    latest.set(login, state);
+    latest.set(login.toLowerCase(), state);
   }
   return [...latest.values()].some((state) => state === "CHANGES_REQUESTED");
 }

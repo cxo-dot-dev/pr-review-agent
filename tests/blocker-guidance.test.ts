@@ -33,7 +33,7 @@ describe("blocker guidance", () => {
       "maintainer",
     );
     expect(
-      formatBlockerGuidance("repository acme/other is not allowlisted", 0.99).nextStep,
+      formatBlockerGuidance("repository your-org/other is not allowlisted", 0.99).nextStep,
     ).toContain("outside PR Review Agent");
   });
 

@@ -26,20 +26,27 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "eval": "eve eval --strict",
-    "check": "npm run typecheck && npm test && npm run build"
+    "check": "npm run typecheck && npm test && npm run build",
+    "eval:replay": "mkdir -p .eve/replay && esbuild evals/replay/run.ts --bundle --platform=node --format=esm --packages=external --outfile=.eve/replay/run.mjs --log-level=warning && esbuild evals/replay/summarize.ts --bundle --platform=node --format=esm --packages=external --outfile=.eve/replay/summarize.mjs --log-level=warning && node .eve/replay/run.mjs",
+    "eval:replay:summary": "mkdir -p .eve/replay && esbuild evals/replay/summarize.ts --bundle --platform=node --format=esm --packages=external --outfile=.eve/replay/summarize.mjs --log-level=warning && node .eve/replay/summarize.mjs",
+    "eval:replay:collect": "mkdir -p .eve/replay && esbuild evals/replay/collect.ts --bundle --platform=node --format=esm --packages=external --outfile=.eve/replay/collect.mjs --log-level=warning && node .eve/replay/collect.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "2.8.2",
     "@vercel/connect": "0.6.0",
-    "ai": "7.0.47",
+    "@vercel/oidc": "3.8.1",
+    "ai": "7.0.105",
     "eve": "0.29.4",
+    "typescript": "5.9.3",
     "zod": "4.4.3"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
-    "typescript": "5.9.3",
-    "vitest": "3.2.7"
+    "vitest": "4.1.12"
   },
   "overrides": {
-    "nanoid": "3.3.18"
+    "nanoid": "3.3.18",
+    "undici@>=8.0.0 <9.0.0": "^8.10.2",
+    "vite": "^7.3.7"
   }
 }

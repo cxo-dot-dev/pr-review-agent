@@ -49,7 +49,7 @@ describe("complete GitHub snapshots", () => {
       return after ? threads([{ isResolved: false }], false, null)
         : threads(Array.from({ length: 100 }, () => ({ isResolved: true })), true, "next");
     });
-    expect((await load(request)).reviewThreads).toEqual({ known: true, unresolved: 1 });
+    expect((await load(request)).reviewThreads).toEqual({ known: true, unresolved: 1, bugbot: [] });
   });
 
   it("fails closed on incomplete files or checks and the GitHub file cap", async () => {

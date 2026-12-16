@@ -9,12 +9,14 @@ const BLOCKER_PRIORITY: readonly { match: (blocker: string) => boolean; rank: nu
   { match: (b) => b === "pull request is a draft", rank: 20 },
   { match: (b) => b === "pull request is not open", rank: 30 },
   { match: (b) => b === "an active changes-requested review exists", rank: 40 },
+  { match: (b) => b.includes("Bugbot finding(s) without a reply"), rank: 45 },
   { match: (b) => b.includes("unresolved review thread"), rank: 50 },
   { match: (b) => b === "review-thread resolution could not be verified", rank: 60 },
   { match: (b) => b === "configured check gate is not green", rank: 70 },
   { match: (b) => b === "fork pull requests require human approval", rank: 80 },
   { match: (b) => b.startsWith("repository ") && b.endsWith(" is not allowlisted"), rank: 90 },
   { match: (b) => b.startsWith("base branch ") && b.endsWith(" is not allowlisted"), rank: 100 },
+  { match: (b) => b.startsWith("relevant source or caller evidence is incomplete"), rank: 105 },
   { match: (b) => b.startsWith("human-only surface: "), rank: 110 },
   { match: (b) => b.startsWith("autonomous reviewability limit: "), rank: 120 },
   { match: (b) => b.startsWith("risk is ") && b.endsWith(", not low"), rank: 130 },
@@ -22,6 +24,17 @@ const BLOCKER_PRIORITY: readonly { match: (blocker: string) => boolean; rank: nu
 ];
 
 export function formatBlockerGuidance(blocker: string, confidence: number): BlockerGuidance {
+  if (blocker.startsWith("relevant source or caller evidence is incomplete")) return {
+    blockedBy: "relevant source or caller evidence is incomplete",
+    nextStep: "Inspect the missing authority, writes, recovery or caller evidence and request a fresh review of the current commit.",
+  };
+  if (blocker.includes("Bugbot finding(s) without a reply")) {
+    const count = blocker.match(/^(\d+)/u)?.[1] ?? "Some";
+    return {
+      blockedBy: count === "1" ? "1 Bugbot finding has no reply" : `${count} Bugbot findings have no reply`,
+      nextStep: "Fix each Bugbot finding or reply to say why not; PR Review Agent checks the replies on the next review.",
+    };
+  }
   if (blocker.includes("unresolved review thread")) {
     const count = blocker.match(/^(\d+)/u)?.[1] ?? "open";
     return {

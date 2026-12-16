@@ -10,12 +10,15 @@ vi.mock("eve/tools/approval", () => ({ never: () => ({}) }));
 vi.mock("../agent/lib/github-credentials", () => ({ githubCredentials: {} }));
 vi.mock("../agent/lib/github-api", () => ({
   loadPullRequestSnapshot: vi.fn(),
+  loadPullRequestCheckState: vi.fn(),
+  listPullRequestReviews: vi.fn(async () => []),
   authenticatedGitHubRequester: vi.fn(),
 }));
+vi.mock("eve/context", () => ({ defineState: () => ({ get: () => ({ evidence: null, triage: null }), update: () => undefined }) }));
 
 import channel from "../agent/channels/github-pr";
 import contextTool from "../agent/tools/get_pr_risk_context";
-import { authenticatedGitHubRequester, loadPullRequestSnapshot } from "../agent/lib/github-api";
+import { authenticatedGitHubRequester, loadPullRequestCheckState, loadPullRequestSnapshot } from "../agent/lib/github-api";
 
 const handlers = channel as unknown as {
   onPullRequest(ctx: unknown, event: unknown): Promise<unknown>;
@@ -28,7 +31,7 @@ const tool = contextTool as unknown as {
 function context() {
   return {
     repository: { fullName: "acme/example-app", owner: "acme", name: "example-app" },
-    github: { request: vi.fn() },
+    github: { request: vi.fn(async () => ({ body: [] })) },
     thread: { post: vi.fn() },
     session: { auth: { current: { attributes: {
       repository: "acme/example-app", pull_request_number: "42",
@@ -42,6 +45,7 @@ beforeEach(() => {
     "ENG_AGENT_REPOSITORIES", "ENG_AGENT_REPOSITORY_POLICIES", "ENG_AGENT_BASE_BRANCHES",
     "ENG_AGENT_REQUIRED_CHECKS", "ENG_AGENT_ALLOWED_NEUTRAL_CHECKS",
     "ENG_AGENT_ALLOWED_SKIPPED_CHECKS", "ENG_AGENT_MIN_CONFIDENCE",
+    "ENG_AGENT_REQUIRED_PRESENT_CHECKS", "ENG_AGENT_IGNORED_CHECKS", "ENG_AGENT_DOCS_ONLY_OPTIONAL_CHECKS",
   ]) vi.stubEnv(name, undefined);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -92,9 +96,12 @@ describe("allowlisted repository policy", () => {
       },
     }));
     const value = snapshot();
+    value.owner = "acme";
+    value.repo = "example-app";
     value.pullRequest.base.ref = "develop";
-    value.checkRuns = [...value.checkRuns, { id: 3, name: "optional", status: "completed", conclusion: "skipped" }];
+    value.checkRuns = [...value.checkRuns.filter((run) => run.conclusion === "success"), { id: 3, name: "optional", status: "completed", conclusion: "skipped" }];
     vi.mocked(loadPullRequestSnapshot).mockResolvedValue(value);
+    vi.mocked(loadPullRequestCheckState).mockResolvedValue(value);
   });
 
   it("dispatches using the repository's base branch and check rules", async () => {
@@ -102,7 +109,7 @@ describe("allowlisted repository policy", () => {
     expect(await handlers.onPullRequest(ctx, {
       action: "ready_for_review", pullRequestNumber: 42,
     })).toMatchObject({ auth: { authenticated: true }, context: expect.any(Array) });
-    expect(loadPullRequestSnapshot).toHaveBeenCalledWith(expect.any(Function), "acme", "example-app", 42);
+    expect(loadPullRequestSnapshot).toHaveBeenCalledWith(expect.any(Function), "acme", "example-app", 42, expect.anything());
     expect(ctx.thread.post).not.toHaveBeenCalled();
   });
 

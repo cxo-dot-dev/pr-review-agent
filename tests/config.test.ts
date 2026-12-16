@@ -59,6 +59,9 @@ describe("runtimePolicy confidence", () => {
 
 describe("runtimePolicy repository overrides", () => {
   it("isolates repository policies, inherits omitted settings, and preserves global defaults", () => {
+    for (const name of ["ENG_AGENT_REQUIRED_PRESENT_CHECKS", "ENG_AGENT_IGNORED_CHECKS", "ENG_AGENT_DOCS_ONLY_OPTIONAL_CHECKS"]) {
+      vi.stubEnv(name, undefined);
+    }
     vi.stubEnv("ENG_AGENT_REPOSITORIES", "example/frontend,example/backend");
     vi.stubEnv("ENG_AGENT_BASE_BRANCHES", "main");
     vi.stubEnv("ENG_AGENT_REQUIRED_CHECKS", "lint,test");
@@ -81,6 +84,7 @@ describe("runtimePolicy repository overrides", () => {
       repositories: ["example/frontend", "example/backend"],
       baseBranches: ["main"], requiredSuccessChecks: ["lint", "test"],
       allowedNeutralChecks: ["optional"], allowedSkippedChecks: ["docs"], minimumConfidence: 0.9,
+      requiredChecks: [], ignoredChecks: [], docsOnlyOptionalChecks: [],
     });
     expect(runtimePolicy("example/frontend")).toEqual({
       ...globals, baseBranches: ["release"], requiredSuccessChecks: ["Lint, Typecheck & Test"],
