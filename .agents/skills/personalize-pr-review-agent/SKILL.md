@@ -15,9 +15,10 @@ Configure the agent from evidence in the target repositories. Preserve its exact
 4. Ask only for decisions that cannot be inferred safely: repositories to allowlist, acceptable base branches, exact required checks, review ownership and Slack routing, and which consequences the team treats as human-only. Default uncertain sensitive surfaces to human-only.
 5. Update `.env.example` with realistic placeholders, never credentials or production IDs. Keep the runtime's empty repository default so an unconfigured deployment stays inert.
 6. Adapt path rules and calibration examples to observed architecture. Prefer consequence-based rules over vendor-name matching. Treat reads differently from mutations, and keep diff size separate from risk.
-7. Add or update focused tests for every new risk floor, human-only rule, constrained/generated path, and configuration behavior. Replace generic examples only when repository evidence supports better ones.
-8. Update `docs/risk-policy.md` and deployment examples so they describe the implemented policy exactly.
-9. Run `npm run check`, the skill validator, and a case-insensitive scan for template placeholders or prior organization/person names. Report any live connector or GitHub canary that remains unverified.
+7. If the preview check will be used, replace the sample accounts and pages in `agent/lib/app-map.ts` with the application's own.
+8. Add or update focused tests for every new risk floor, human-only rule, constrained/generated path, and configuration behavior. Replace generic examples only when repository evidence supports better ones.
+9. Update `docs/risk-policy.md` and deployment examples so they describe the implemented policy exactly.
+10. Run `npm run check`, the skill validator, and a case-insensitive scan for template placeholders or prior organization/person names. Report any live connector or GitHub canary that remains unverified.
 
 ## Guardrails
 

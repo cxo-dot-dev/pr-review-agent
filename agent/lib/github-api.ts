@@ -1,3 +1,5 @@
+import { summarizeReviewThreads, type ReviewThreadNode } from "./bugbot";
+import { bugbotLogins } from "./config";
 import { githubInstallationToken } from "./github-credentials";
 import type {
   CheckRun,
@@ -35,35 +37,52 @@ export function authenticatedGitHubRequester(): GitHubRequester {
   };
 }
 
+/** The PR and its check state: enough to tell whether a review could start yet. */
+export type PullRequestCheckState = Pick<
+  PullRequestSnapshot,
+  "owner" | "repo" | "pullRequest" | "checkRuns" | "statuses"
+>;
+
+export async function loadPullRequestCheckState(
+  request: GitHubRequester,
+  owner: string,
+  repo: string,
+  pullNumber: number,
+): Promise<PullRequestCheckState> {
+  const prefix = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const pullRequest = await request<PullRequestDetails>("GET", `${prefix}/pulls/${pullNumber}`);
+  return { owner, repo, pullRequest, ...(await loadChecks(request, prefix, pullRequest.head.sha)) };
+}
+
+/** Pass `checkState` to reuse a check state that was just loaded for this PR. */
 export async function loadPullRequestSnapshot(
   request: GitHubRequester,
   owner: string,
   repo: string,
   pullNumber: number,
+  checkState?: PullRequestCheckState,
 ): Promise<PullRequestSnapshot> {
   const prefix = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-  const pullRequest = await request<PullRequestDetails>("GET", `${prefix}/pulls/${pullNumber}`);
-  const sha = pullRequest.head.sha;
+  const pullRequest = checkState?.pullRequest ??
+    await request<PullRequestDetails>("GET", `${prefix}/pulls/${pullNumber}`);
 
-  const [files, checkRuns, statuses, reviews, reviewThreads] = await Promise.all([
+  const [files, checks, reviews, reviewThreads] = await Promise.all([
     listFiles(request, prefix, pullNumber, pullRequest.changed_files),
-    listPages<CheckRun>(async (page) => {
-      const response = await request<{ check_runs: CheckRun[]; total_count: number }>(
-        "GET", `${prefix}/commits/${encodeURIComponent(sha)}/check-runs?filter=latest&per_page=100&page=${page}`,
-      );
-      return { items: response.check_runs, expected: response.total_count };
-    }),
-    listPages<CommitStatus>(async (page) => {
-      const response = await request<{ statuses: CommitStatus[]; total_count: number }>(
-        "GET", `${prefix}/commits/${encodeURIComponent(sha)}/status?per_page=100&page=${page}`,
-      );
-      return { items: response.statuses, expected: response.total_count };
-    }),
+    checkState ?? loadChecks(request, prefix, pullRequest.head.sha),
     listPullRequestReviews(request, prefix, pullNumber),
     loadReviewThreads(request, owner, repo, pullNumber),
   ]);
 
-  return { owner, repo, pullRequest, files, checkRuns, statuses, reviews, reviewThreads };
+  return {
+    owner,
+    repo,
+    pullRequest,
+    files,
+    checkRuns: checks.checkRuns,
+    statuses: checks.statuses,
+    reviews,
+    reviewThreads,
+  };
 }
 
 export async function listPullRequestReviews(
@@ -101,6 +120,28 @@ async function listPages<T>(
   throw new Error("GitHub pagination limit reached; refusing to review incomplete data.");
 }
 
+async function loadChecks(
+  request: GitHubRequester,
+  prefix: string,
+  sha: string,
+): Promise<Pick<PullRequestSnapshot, "checkRuns" | "statuses">> {
+  const [checkRuns, statuses] = await Promise.all([
+    listPages<CheckRun>(async (page) => {
+      const response = await request<{ check_runs: CheckRun[]; total_count: number }>(
+        "GET", `${prefix}/commits/${encodeURIComponent(sha)}/check-runs?filter=latest&per_page=100&page=${page}`,
+      );
+      return { items: response.check_runs, expected: response.total_count };
+    }),
+    listPages<CommitStatus>(async (page) => {
+      const response = await request<{ statuses: CommitStatus[]; total_count: number }>(
+        "GET", `${prefix}/commits/${encodeURIComponent(sha)}/status?per_page=100&page=${page}`,
+      );
+      return { items: response.statuses, expected: response.total_count };
+    }),
+  ]);
+  return { checkRuns, statuses };
+}
+
 async function listFiles(
   request: GitHubRequester,
   prefix: string,
@@ -126,12 +167,12 @@ async function loadReviewThreads(
 ): Promise<ReviewThreadSummary> {
   try {
     let after: string | null = null;
-    let unresolved = 0;
+    const nodes: Array<ReviewThreadNode | null> = [];
     const cursors = new Set<string>();
     for (let page = 0; page < 100; page += 1) {
       const result: {
         data?: { repository?: { pullRequest?: { reviewThreads?: {
-          nodes?: Array<{ isResolved?: boolean }>;
+          nodes?: Array<ReviewThreadNode | null>;
           pageInfo?: { hasNextPage: boolean; endCursor: string | null };
         } } } };
         errors?: unknown[];
@@ -140,7 +181,12 @@ async function loadReviewThreads(
           repository(owner: $owner, name: $repo) {
             pullRequest(number: $number) {
               reviewThreads(first: 100, after: $after) {
-                nodes { isResolved }
+                nodes {
+                  isResolved
+                  isOutdated
+                  path
+                  comments(first: 20) { nodes { author { login } body url } }
+                }
                 pageInfo { hasNextPage endCursor }
               }
             }
@@ -151,16 +197,16 @@ async function loadReviewThreads(
       const threads = result.data?.repository?.pullRequest?.reviewThreads;
       if (result.errors?.length || !threads?.nodes ||
           typeof threads.pageInfo?.hasNextPage !== "boolean") {
-        return { known: false, unresolved };
+        return { known: false, unresolved: 0 };
       }
-      unresolved += threads.nodes.filter((node) => node.isResolved !== true).length;
-      if (!threads.pageInfo.hasNextPage) return { known: true, unresolved };
+      nodes.push(...threads.nodes);
+      if (!threads.pageInfo.hasNextPage) return summarizeReviewThreads(nodes, bugbotLogins());
       const cursor = threads.pageInfo.endCursor;
-      if (!cursor || cursors.has(cursor)) return { known: false, unresolved };
+      if (!cursor || cursors.has(cursor)) return { known: false, unresolved: 0 };
       cursors.add(cursor);
       after = cursor;
     }
-    return { known: false, unresolved };
+    return { known: false, unresolved: 0 };
   } catch {
     return { known: false, unresolved: 0 };
   }

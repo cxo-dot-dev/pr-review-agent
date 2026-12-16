@@ -2,8 +2,8 @@ import type { PullRequestSnapshot } from "../agent/lib/types";
 
 export function snapshot(overrides: Partial<PullRequestSnapshot> = {}): PullRequestSnapshot {
   const value: PullRequestSnapshot = {
-    owner: "acme",
-    repo: "example-app",
+    owner: "your-org",
+    repo: "your-repository",
     pullRequest: {
       number: 42,
       title: "Small safe change",
@@ -16,14 +16,14 @@ export function snapshot(overrides: Partial<PullRequestSnapshot> = {}): PullRequ
       changed_files: 1,
       user: { login: "engineer", type: "User" },
       base: {
-        ref: "main",
+        ref: "base",
         sha: "b".repeat(40),
-        repo: { full_name: "acme/example-app" },
+        repo: { full_name: "your-org/your-repository" },
       },
       head: {
         ref: "feature",
         sha: "a".repeat(40),
-        repo: { full_name: "acme/example-app" },
+        repo: { full_name: "your-org/your-repository" },
       },
     },
     files: [
@@ -38,6 +38,7 @@ export function snapshot(overrides: Partial<PullRequestSnapshot> = {}): PullRequ
     checkRuns: [
       { id: 1, name: "lint", status: "completed", conclusion: "success" },
       { id: 2, name: "Vercel", status: "completed", conclusion: "success" },
+      { id: 3, name: "Cursor Bugbot", status: "completed", conclusion: "success" },
     ],
     statuses: [],
     reviews: [],

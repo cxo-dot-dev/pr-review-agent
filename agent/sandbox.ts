@@ -1,19 +1,10 @@
 import { defineSandbox } from "eve/sandbox";
 import { vercel } from "eve/sandbox/vercel";
+import { BASE_SANDBOX_NETWORK_POLICY } from "./lib/sandbox-policy";
 
 export default defineSandbox({
   backend: vercel({
-    networkPolicy: {
-      allow: [
-        "github.com",
-        "api.github.com",
-        "*.githubusercontent.com",
-        "registry.npmjs.org",
-      ],
-      subnets: {
-        deny: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
-      },
-    },
+    networkPolicy: BASE_SANDBOX_NETWORK_POLICY,
   }),
   async onSession({ use }) {
     const sandbox = await use();

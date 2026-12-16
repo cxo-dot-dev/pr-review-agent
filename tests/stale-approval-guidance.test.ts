@@ -13,7 +13,7 @@ describe("stale approval warning", () => {
   it("tells engineers to ignore a bot APPROVE that could not be dismissed", () => {
     const body = formatStaleApprovalWarning({ sha, failedReviewIds: [88, 77] });
 
-    expect(body).toContain("⚠️ **Ignore PR Review Agent's APPROVE**");
+    expect(body).toContain("⚠️ **Ignore the reviewer's APPROVE**");
     expect(body).toContain("GitHub still shows it, but it is no longer valid.");
     expect(body).toContain("**Why:** commit or check state changed. Current head: `aaaaaaa`.");
     expect(body).toContain("Do not merge on that bot approval. Require a fresh human review.");
@@ -33,8 +33,8 @@ describe("stale approval warning", () => {
       post: async (body) => {
         posted.push(body);
       },
-      owner: "acme",
-      repo: "example-app",
+      owner: "your-org",
+      repo: "your-repository",
       pullNumber: 42,
       sha,
       failedReviewIds: [88, 77],
@@ -54,8 +54,8 @@ describe("stale approval warning", () => {
       post: async (body) => {
         posted.push(body);
       },
-      owner: "acme",
-      repo: "example-app",
+      owner: "your-org",
+      repo: "your-repository",
       pullNumber: 42,
       sha,
       failedReviewIds: [77],
@@ -63,7 +63,7 @@ describe("stale approval warning", () => {
 
     expect(result).toBe("posted");
     expect(posted).toHaveLength(1);
-    expect(posted[0]).toContain("Ignore PR Review Agent's APPROVE");
+    expect(posted[0]).toContain("Ignore the reviewer's APPROVE");
     expect(posted[0]).toContain(staleApprovalWarningMarker(sha, [77]));
   });
 
@@ -71,8 +71,8 @@ describe("stale approval warning", () => {
     const result = await notifyStaleApprovalWarning({
       request: vi.fn(),
       post: vi.fn(),
-      owner: "acme",
-      repo: "example-app",
+      owner: "your-org",
+      repo: "your-repository",
       pullNumber: 42,
       sha,
       failedReviewIds: [],

@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { evaluateCheckGate } from "../agent/lib/check-gate";
 import { evaluateApprovalDecision } from "../agent/lib/decision";
+import { prepareRiskFindings } from "../agent/lib/finding-guards";
 import { calculatePolicyAssessment, type FinalRisk } from "../agent/lib/risk-policy";
 import type { RiskFinding } from "../agent/lib/types";
 import { snapshot } from "./fixtures";
 
 const lowRisk: FinalRisk = {
+  score: 9,
   band: "low",
-  dimensionPeak: "low",
-  policyFloor: "very_low",
+  modelScore: 9,
+  policyFloor: 5,
   confidenceBlocksApproval: false,
   promotedForFinding: null,
 };
@@ -28,8 +30,8 @@ function decide(
     checkGate: gate,
     finalRisk,
     findings,
-    repositories: ["acme/example-app"],
-    baseBranches: ["main"],
+    repositories: ["your-org/your-repository"],
+    baseBranches: ["base"],
     minimumConfidence: 0.9,
     confidence: 0.99,
     policy: calculatePolicyAssessment(value.files),
@@ -39,15 +41,6 @@ function decide(
 describe("automatic approval decision", () => {
   it("approves an exact eligible low-risk snapshot", () => {
     expect(decide()).toEqual({ disposition: "approve", blockers: [] });
-  });
-
-  it("also approves a very-low-risk snapshot when every gate passes", () => {
-    const veryLowRisk = {
-      ...lowRisk,
-      band: "very_low",
-      dimensionPeak: "very_low",
-    } as const;
-    expect(decide(snapshot(), [], veryLowRisk)).toEqual({ disposition: "approve", blockers: [] });
   });
 
   it("blocks unresolved or unverifiable review threads", () => {
@@ -99,23 +92,40 @@ describe("automatic approval decision", () => {
     expect(decide(value).disposition).toBe("approve");
   });
 
-  it.each(["COMMENTED", "PENDING"])("preserves a change request after a %s review", (state) => {
-    const review = {
-      id: 1, state: "CHANGES_REQUESTED", body: "Please fix the behavior",
-      commit_id: "a".repeat(40), submitted_at: "2026-01-01T00:00:00Z",
-      user: { login: "reviewer", type: "User" },
-    };
-    expect(decide(snapshot({ reviews: [review, { ...review, id: 2, state }] })).blockers)
+  it("does not treat a later comment as dismissal of requested changes", () => {
+    const review = { id: 1, state: "CHANGES_REQUESTED", body: "Fix this", commit_id: snapshot().pullRequest.head.sha,
+      submitted_at: null, user: { type: "User", login: "reviewer" } };
+    expect(decide(snapshot({ reviews: [review, { ...review, id: 2, state: "COMMENTED" }] })).blockers)
       .toContain("an active changes-requested review exists");
   });
 
   it("requires changes for a substantive finding instead of escalating a clean risk decision", () => {
-    const finding = { severity: "medium", title: "Broken path", body: "This fails for active users." } as const;
-    const mediumRisk = { ...lowRisk, band: "medium", promotedForFinding: "medium" } as const;
+    const finding = {
+      severity: "medium",
+      title: "Broken path",
+      body: "This fails for active users.",
+      path: "src/app/page.tsx",
+    } as const;
+    const mediumRisk = { ...lowRisk, score: 30, band: "medium", promotedForFinding: "medium" } as const;
 
     expect(decide(snapshot(), [finding], mediumRisk)).toMatchObject({
       disposition: "request_changes",
       blockers: expect.arrayContaining(["a medium or high finding exists"]),
+    });
+  });
+
+  it("does not request changes when a medium nit is downgraded to low", () => {
+    const prepared = prepareRiskFindings([
+      {
+        severity: "medium",
+        title: "Missing test",
+        body: "Consider adding a unit test for the formatter.",
+        path: "src/components/command-palette/timestamps.ts",
+      },
+    ]);
+    expect(decide(snapshot(), prepared.findings, lowRisk)).toMatchObject({
+      disposition: "approve",
+      blockers: [],
     });
   });
 

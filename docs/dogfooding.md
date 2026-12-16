@@ -16,7 +16,7 @@ Start with one repository and expand after a live canary passes. This is a self-
 
 The gate also waits for **all observed checks and statuses**, including those outside the required list. Failures block review; neutral and skipped checks block unless their exact names are explicitly allowlisted. A required check must still succeed even if its name is also in the skipped or neutral allowlist. Inspect conditional jobs on representative PRs before choosing these settings; missing required jobs can otherwise block indefinitely.
 
-`ENG_AGENT_REPOSITORIES` remains the activation allowlist. Global branch, check, and confidence settings provide defaults. Set `ENG_AGENT_REPOSITORY_POLICIES` to a JSON object keyed by `owner/repository` to override `baseBranches`, `requiredSuccessChecks`, `allowedNeutralChecks`, `allowedSkippedChecks`, and `minimumConfidence` for each allowlisted repository. Omitted settings inherit defaults; supplied arrays replace them. Overrides do not activate repositories, and malformed settings stop policy evaluation. Deterministic path rules remain shared.
+`ENG_AGENT_REPOSITORIES` remains the activation allowlist. Global branch, check, and confidence settings provide defaults. Set `ENG_AGENT_REPOSITORY_POLICIES` to a JSON object keyed by `owner/repository` to override `baseBranches`, `requiredSuccessChecks`, `requiredChecks`, `ignoredChecks`, `docsOnlyOptionalChecks`, `allowedNeutralChecks`, `allowedSkippedChecks`, and `minimumConfidence` for each allowlisted repository. Omitted settings inherit defaults; supplied arrays replace them. Overrides do not activate repositories, and malformed settings stop policy evaluation. Deterministic path rules remain shared.
 
 Installing the GitHub App on all repositories grants access to all of them; it does not add them to the runtime allowlist. Connect can still receive and bill webhook events from repositories the runtime ignores. Install on selected repositories if event volume or access scope should also be restricted.
 
@@ -35,7 +35,7 @@ Use disposable changes and inspect the GitHub check, review, and deployment logs
 | Repeated event for the same SHA | The completed assessment is reused without duplicate reviews. |
 | Draft, fork, or unresolved review thread | Automatic approval remains blocked. |
 
-Automatic dispatch currently handles completed check suites and PR transitions to ready-for-review or reopened. Opening a PR alone does not dispatch a review; a new commit invalidates prior approvals and waits for subsequent CI activity. Commit-status completion has no dedicated dispatch handler. If a status provider finishes last and no review starts, treat that as an integration gap to resolve before expanding the pilot.
+Automatic dispatch currently handles completed check suites and check runs, and PR transitions to ready-for-review or reopened. Opening a PR alone does not dispatch a review; a new commit invalidates prior approvals and waits for subsequent CI activity. Commit-status completion has no dedicated dispatch handler. If a status provider finishes last and no review starts, treat that as an integration gap to resolve before expanding the pilot.
 
 After the GitHub cases pass, optionally enable Slack and verify a single handoff for an eligible completed assessment. Findings requiring changes should not produce a reviewer-ready handoff. Track review usefulness, missed triggers, duplicate activity, latency, and model/sandbox cost before adding repositories.
 

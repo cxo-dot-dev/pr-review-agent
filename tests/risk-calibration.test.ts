@@ -13,14 +13,12 @@ const file = (filename: string) => ({
 describe("risk calibration context", () => {
   it("is versioned and keeps the clean internal-report anchor in low", () => {
     expect(RISK_CALIBRATION.version).toBe(POLICY_VERSION);
-    expect(RISK_CALIBRATION.directive).toContain("supersedes prior-session ratings");
-    expect(RISK_CALIBRATION.internalReadOnlyReportProfile).toEqual({
-      changeComplexity: "low",
-      blastRadius: "very_low",
-      dataSecurity: "low",
-      operationalRecovery: "low",
-      verification: "low",
-    });
+    expect(RISK_CALIBRATION.directive).toContain("supersedes prior-session assessments");
+    const ceiling = Object.values(RISK_CALIBRATION.internalReadOnlyReportCeilings).reduce(
+      (sum, value) => sum + value,
+      0,
+    );
+    expect(ceiling).toBeLessThanOrEqual(24);
   });
 
   it("detects documentation and internal-report candidates", () => {
@@ -29,8 +27,8 @@ describe("risk calibration context", () => {
     ]);
     expect(
       detectRiskArchetypes([
-        file("src/admin/reports/revenue/page.tsx"),
-        file("src/lib/reports/revenue.ts"),
+        file("src/app/admin/reports/page.tsx"),
+        file("src/lib/renewal-report/admin.ts"),
       ]),
     ).toContain("internal-report-candidate");
   });

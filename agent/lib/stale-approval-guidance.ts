@@ -16,7 +16,7 @@ export function formatStaleApprovalWarning(input: {
 }): string {
   const shortSha = input.sha.slice(0, 7);
   return [
-    "⚠️ **Ignore PR Review Agent's APPROVE** — GitHub still shows it, but it is no longer valid.",
+    "⚠️ **Ignore the reviewer's APPROVE** — GitHub still shows it, but it is no longer valid.",
     "",
     `**Why:** commit or check state changed. Current head: \`${shortSha}\`.`,
     "**Next step:** Do not merge on that bot approval. Require a fresh human review. PR Review Agent will re-review when checks are green on this head.",
